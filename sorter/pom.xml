@@ -7,7 +7,7 @@
 
     <groupId>com.autosorter</groupId>
     <artifactId>AutoSorter</artifactId>
-    <version>1.0</version>
+    <version>1.1</version>
     <packaging>jar</packaging>
     <name>AutoSorter</name>
 
@@ -74,6 +74,9 @@
                                 <phase>package</phase>
                                 <configuration>
                                     <target>
+                                        <delete>
+                                            <fileset dir="${mc.server.plugins.dir}" includes="AutoSorter-*.jar"/>
+                                        </delete>
                                         <echo>Copying plugin to main server plugin folder...</echo>
                                         <copy file="${project.build.directory}/${project.build.finalName}.jar"
                                               todir="${mc.server.plugins.dir}"

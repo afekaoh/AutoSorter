@@ -1,7 +1,7 @@
 package com.autosorter.listeners;
 
 import com.autosorter.AutoSorter;
-import com.autosorter.data.ChestDataManager;
+import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.model.RouterManager;
 import com.autosorter.model.SmartChest;
 import com.autosorter.model.ChestType;
@@ -16,10 +16,10 @@ import org.bukkit.inventory.InventoryHolder;
 public class RoutingListener implements Listener{
 
     private final AutoSorter plugin;
-    private final ChestDataManager dataManager;
+    private final ChestRouterSystem dataManager;
     private final RouterManager routerManager;
 
-    public RoutingListener(AutoSorter plugin, ChestDataManager dataManager, RouterManager routerManager){
+    public RoutingListener(AutoSorter plugin, ChestRouterSystem dataManager, RouterManager routerManager){
         this.plugin = plugin;
         this.dataManager = dataManager;
         this.routerManager = routerManager;

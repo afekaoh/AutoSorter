@@ -1,4 +1,4 @@
-package com.autosorter.data;
+package com.autosorter.router;
 
 import com.autosorter.model.ChestType;
 import com.autosorter.model.SmartChest;
@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-public class ChestDataManager{
+public class ChestRouterSystem{
 
     // Map of Material to Set of Chests that route to them
     private final Map<Material, Set<SmartChest>> routingMap;
@@ -27,8 +27,8 @@ public class ChestDataManager{
     private final Map<SmartChest, List<ItemStack>> lastFiltersSnapshot = new HashMap<>();
     private final Map<SmartChest, ChestType> lastTypeSnapshot = new HashMap<>();
 
-    public ChestDataManager(Set<SmartChest> inputChests,
-                            Map<SmartChest, Set<ItemStack>> receiverChestsFilterMap, Set<SmartChest> overflowChests){
+    public ChestRouterSystem(Set<SmartChest> inputChests,
+                             Map<SmartChest, Set<ItemStack>> receiverChestsFilterMap, Set<SmartChest> overflowChests){
         this.overflowChests = overflowChests != null ? overflowChests : new HashSet<>();
         this.receiverChestsFilterMap = Objects.requireNonNullElseGet(receiverChestsFilterMap, HashMap::new);
         this.inputChests = inputChests != null ? inputChests : new HashSet<>();

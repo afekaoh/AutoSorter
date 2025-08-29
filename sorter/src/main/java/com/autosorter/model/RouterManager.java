@@ -6,19 +6,19 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import com.autosorter.AutoSorter;
-import com.autosorter.data.ChestDataManager;
+import com.autosorter.router.ChestRouterSystem;
 
 import java.util.*;
 
 public class RouterManager{
 
     private final AutoSorter plugin;
-    private final ChestDataManager dataManager;
+    private final ChestRouterSystem dataManager;
 
     // Prevent routing duplicates
     private final Set<Location> activeRoutingTasks = new HashSet<>();
 
-    public RouterManager(AutoSorter plugin, ChestDataManager dataManager){
+    public RouterManager(AutoSorter plugin, ChestRouterSystem dataManager){
         this.plugin = plugin;
         this.dataManager = dataManager;
     }

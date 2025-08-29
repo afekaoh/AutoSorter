@@ -1,7 +1,7 @@
 package com.autosorter.listeners;
 
 import com.autosorter.AutoSorter;
-import com.autosorter.data.ChestDataManager;
+import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.ConfigGuiHolder;
 import com.autosorter.gui.GuiManager;
 import com.autosorter.gui.enums.GuiMenuType;
@@ -29,10 +29,10 @@ import java.util.stream.IntStream;
 public class GuiListener implements Listener{
 
     private final AutoSorter plugin;
-    private final ChestDataManager dataManager;
+    private final ChestRouterSystem dataManager;
     private final GuiManager guiManager; // Need this to refresh GUI
 
-    public GuiListener(AutoSorter plugin, ChestDataManager dataManager, GuiManager guiManager){
+    public GuiListener(AutoSorter plugin, ChestRouterSystem dataManager, GuiManager guiManager){
         this.plugin = plugin;
         this.dataManager = dataManager;
         this.guiManager = guiManager;
@@ -267,7 +267,7 @@ public class GuiListener implements Listener{
         else if(rawSlot == GuiSlot.SETTINGS_NONE_SLOT.slot()) selectedType = ChestType.NONE;
         else selectedType = null;
 
-        if(selectedType != null){
+        if(selectedType != null && selectedType != dataManager.getChestType(chest)){
             dataManager.setChestType(chest, selectedType);
             Component typeMessage = Component.text("Chest type set to: ")
                                              .colorIfAbsent(NamedTextColor.YELLOW)

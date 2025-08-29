@@ -16,16 +16,16 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.ItemStack;
 
-import com.autosorter.data.ChestDataManager;
+import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.model.ChestType;
 import com.autosorter.model.SmartChest;
 
 public class ChestDestructionListener implements Listener{
 
-    private final ChestDataManager chestDataManager;
+    private final ChestRouterSystem chestRouterSystem;
 
-    public ChestDestructionListener(ChestDataManager chestDataManager){
-        this.chestDataManager = chestDataManager;
+    public ChestDestructionListener(ChestRouterSystem chestRouterSystem){
+        this.chestRouterSystem = chestRouterSystem;
     }
 
     @EventHandler
@@ -42,7 +42,7 @@ public class ChestDestructionListener implements Listener{
             return; // Not a valid chest
         var chest = optionalChest.get();
 
-        if(chestDataManager.isNotSorterChest(chest))
+        if(chestRouterSystem.isNotSorterChest(chest))
             return; // Not managed by the plugin
 
         // Cancel default item drop
@@ -50,14 +50,14 @@ public class ChestDestructionListener implements Listener{
         event.setCancelled(true);
 
         // Drop filter items if RECEIVER
-        if(chestDataManager.getChestType(chest) == ChestType.RECEIVER){
-            for(ItemStack item : chestDataManager.getFilters(chest)){
+        if(chestRouterSystem.getChestType(chest) == ChestType.RECEIVER){
+            for(ItemStack item : chestRouterSystem.getFilters(chest)){
                 block.getWorld().dropItemNaturally(block.getLocation(), item.clone());
             }
         }
 
         // Clean up plugin data
-        chestDataManager.removeChest(chest);
+        chestRouterSystem.removeChest(chest);
 
         var contents = chest.getInventory().getContents();
         for(ItemStack item : contents){
@@ -115,7 +115,7 @@ public class ChestDestructionListener implements Listener{
             if(alreadyProcessed.contains(normalized))
                 continue;
 
-            if(chestDataManager.isNotSorterChest(chest))
+            if(chestRouterSystem.isNotSorterChest(chest))
                 continue;
 
             alreadyProcessed.add(normalized);
@@ -134,8 +134,8 @@ public class ChestDestructionListener implements Listener{
             }
 
             // Drop filter items
-            if(chestDataManager.getChestType(chest) == ChestType.RECEIVER){
-                for(ItemStack item : chestDataManager.getFilters(chest)){
+            if(chestRouterSystem.getChestType(chest) == ChestType.RECEIVER){
+                for(ItemStack item : chestRouterSystem.getFilters(chest)){
                     block.getWorld().dropItemNaturally(block.getLocation(), item.clone());
                 }
             }
@@ -148,7 +148,7 @@ public class ChestDestructionListener implements Listener{
             }
 
             // Remove from plugin
-            chestDataManager.removeChest(chest);
+            chestRouterSystem.removeChest(chest);
 
             // Break and drop both sides
             if(chest.isDouble()){

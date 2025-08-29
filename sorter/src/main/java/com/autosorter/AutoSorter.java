@@ -1,7 +1,7 @@
 package com.autosorter;
 
 import com.autosorter.commands.SorterCommand;
-import com.autosorter.data.ChestDataManager;
+import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.GuiManager;
 import com.autosorter.listeners.ChestDestructionListener;
 import com.autosorter.listeners.GuiListener;
@@ -18,7 +18,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class AutoSorter extends JavaPlugin{
 
-    private ChestDataManager chestDataManager;
+    private ChestRouterSystem chestRouterSystem;
     private ChestPersistenceManager persistenceManager;
 
     @Override
@@ -39,12 +39,12 @@ public class AutoSorter extends JavaPlugin{
         }
 
         // Initialize Managers
-        this.chestDataManager = new ChestDataManager(
+        this.chestRouterSystem = new ChestRouterSystem(
                 routingDataRecord.inputChests(),
                 routingDataRecord.receiverChestsFilterMap(),
                 routingDataRecord.overflowChests());
-        GuiManager guiManager = new GuiManager(this.chestDataManager);
-        RouterManager routerManager = new RouterManager(this, this.chestDataManager);
+        GuiManager guiManager = new GuiManager(this.chestRouterSystem);
+        RouterManager routerManager = new RouterManager(this, this.chestRouterSystem);
 
         // Register Commands
 
@@ -56,17 +56,17 @@ public class AutoSorter extends JavaPlugin{
         // Register GUI Listener
         getServer()
                 .getPluginManager()
-                .registerEvents(new GuiListener(this, this.chestDataManager, guiManager), this);
+                .registerEvents(new GuiListener(this, this.chestRouterSystem, guiManager), this);
 
         // Register Chest Breaking Listener
         getServer()
                 .getPluginManager()
-                .registerEvents(new ChestDestructionListener(this.chestDataManager), this);
+                .registerEvents(new ChestDestructionListener(this.chestRouterSystem), this);
 
         // Register Routing Listener
         getServer()
                 .getPluginManager()
-                .registerEvents(new RoutingListener(this, chestDataManager, routerManager), this);
+                .registerEvents(new RoutingListener(this, chestRouterSystem, routerManager), this);
 
         // Register Wand Listener
         getServer()
@@ -85,15 +85,15 @@ public class AutoSorter extends JavaPlugin{
     }
 
     // Add getters if other classes need them
-    public ChestDataManager getChestDataManager(){
-        return chestDataManager;
+    public ChestRouterSystem getChestDataManager(){
+        return chestRouterSystem;
     }
 
     public void backupChests() throws IOException{
         // Save any data if needed
-        var inputChests = this.chestDataManager.getInputChests();
-        var receiverChests = this.chestDataManager.getReceiverChestsFilterMap();
-        var overflowChests = this.chestDataManager.getOverflowChests();
+        var inputChests = this.chestRouterSystem.getInputChests();
+        var receiverChests = this.chestRouterSystem.getReceiverChestsFilterMap();
+        var overflowChests = this.chestRouterSystem.getOverflowChests();
         this.persistenceManager.saveChestsAndRouting(inputChests, receiverChests, overflowChests);
         getLogger().info("AutoSorter backup saved to chest_data.yml.");
     }

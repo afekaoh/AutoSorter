@@ -1,6 +1,6 @@
 package com.autosorter.gui;
 
-import com.autosorter.data.ChestDataManager;
+import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.enums.*;
 import com.autosorter.model.ChestType;
 import com.autosorter.model.SmartChest;
@@ -25,11 +25,11 @@ import java.util.stream.IntStream;
 
 public class GuiManager{
 
-    private final ChestDataManager dataManager;
+    private final ChestRouterSystem dataManager;
 
     private static final Set<UUID> ignoreNextClose = new HashSet<>();
 
-    public GuiManager(ChestDataManager dataManager){
+    public GuiManager(ChestRouterSystem dataManager){
         this.dataManager = dataManager;
     }
 
