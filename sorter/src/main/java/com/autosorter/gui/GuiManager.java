@@ -1,5 +1,6 @@
 package com.autosorter.gui;
 
+import com.autosorter.router.ChestRouterManager;
 import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.enums.*;
 import com.autosorter.model.ChestType;
@@ -25,27 +26,32 @@ import java.util.stream.IntStream;
 
 public class GuiManager{
 
-    private final ChestRouterSystem dataManager;
+    private final ChestRouterManager chestRouterManager;
 
     private static final Set<UUID> ignoreNextClose = new HashSet<>();
 
-    public GuiManager(ChestRouterSystem dataManager){
-        this.dataManager = dataManager;
+    public GuiManager(ChestRouterManager chestRouterManager){
+        this.chestRouterManager = chestRouterManager;
     }
 
 
     public void openConfigGui(Player player, SmartChest chest){
-        openMenu(player, chest, GuiMenuType.MAIN);
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
+        if(dataManager == null){
+            dataManager = chestRouterManager.getDefaultSystem();
+        }
+        openMenu(player, chest, GuiMenuType.MAIN, dataManager);
     }
 
-    public void openMenu(Player player, SmartChest chest, GuiMenuType type){
+    public void openMenu(Player player, SmartChest chest, GuiMenuType type, ChestRouterSystem dataManager){
         ConfigGuiHolder holder = new ConfigGuiHolder(chest, type);
         Inventory gui = Bukkit.createInventory(holder,
                                                GuiMenuSize.fromType(type).size(),
                                                GuiTitle.fromType(type).component());
         holder.setInventory(gui); // Link holder and inventory
         // Populate the GUI with current chest data
-        populateGui(holder);
+        populateGui(holder, dataManager);
+
         // Cache the current state of the chest
         dataManager.cacheGuiSnapshot(chest);
         // Open the GUI for the player
@@ -53,14 +59,16 @@ public class GuiManager{
     }
 
 
-    public void openMenu(Player player, SmartChest chest, GuiMenuType type, boolean confirmClearFilters){
+    public void openMenu(Player player, SmartChest chest, GuiMenuType type, boolean confirmClearFilters,
+                         ChestRouterSystem dataManager){
         ConfigGuiHolder holder = new ConfigGuiHolder(chest, type, confirmClearFilters);
         Inventory gui = Bukkit.createInventory(holder,
                                                GuiMenuSize.fromType(type).size(),
                                                GuiTitle.fromType(type).component());
         holder.setInventory(gui); // Link holder and inventory
         // Populate the GUI with current chest data
-        populateGui(holder);
+        populateGui(holder, dataManager);
+
         // Cache the current state of the chest
         dataManager.cacheGuiSnapshot(chest);
         // Open the GUI for the player
@@ -68,26 +76,27 @@ public class GuiManager{
     }
 
 
-    private void populateGui(InventoryHolder holder){
+    private void populateGui(InventoryHolder holder, ChestRouterSystem dataManager){
         if(!(holder instanceof ConfigGuiHolder configHolder)) return;
         GuiMenuType type = configHolder.getMenuType();
 
         switch(type){
-            case MAIN -> populateMainMenu(holder);
-            case FILTERS -> populateFiltersMenu(holder);
-            case SYSTEM_SELECTOR -> populateSystemSelectorMenu(holder, 0); // Default to page 0
-            case SETTINGS -> populateSettingsMenu(holder);
-            case INFO -> populateInfoMenu(holder);
+            case MAIN -> populateMainMenu(holder, dataManager);
+            case FILTERS -> populateFiltersMenu(holder, dataManager);
+            case SYSTEM_SELECTOR -> populateSystemSelectorMenu(holder, dataManager, 0); // Default to page 0
+            case SETTINGS -> populateSettingsMenu(holder, dataManager);
+            case INFO -> populateInfoMenu(holder, dataManager);
         }
     }
 
-    private void populateMainMenu(InventoryHolder holder){
+    private void populateMainMenu(InventoryHolder holder, ChestRouterSystem dataManager){
         if(!(holder instanceof ConfigGuiHolder configHolder)){
             return;
         }
 
         Inventory gui = configHolder.getInventory();
         SmartChest chest = configHolder.getChest();
+
 
         gui.clear();
         for(int i = 0; i < GuiMenuSize.ROW_LENGTH.size(); i++){
@@ -130,7 +139,7 @@ public class GuiManager{
                 List.of(
                         Component.text("Current system:", NamedTextColor.GRAY)
                                  .append(Component.space())
-                                 .append(Component.text("Not implemented yet", NamedTextColor.YELLOW)),
+                                 .append(Component.text(dataManager.getName(), NamedTextColor.YELLOW)),
                         Component.text("Click to change the sorting system for this chest.", NamedTextColor.GRAY)
                        ));
         gui.setItem(GuiSlot.MAIN_CHANGE_SYSTEM.slot(), systemButton);
@@ -166,7 +175,7 @@ public class GuiManager{
 
     }
 
-    private void populateFiltersMenu(InventoryHolder holder){
+    private void populateFiltersMenu(InventoryHolder holder, ChestRouterSystem dataManager){
         if(!(holder instanceof ConfigGuiHolder configHolder)) return;
         Inventory gui = configHolder.getInventory();
         SmartChest chest = configHolder.getChest();
@@ -230,25 +239,29 @@ public class GuiManager{
                        )));
     }
 
-    private void populateSystemSelectorMenu(InventoryHolder holder, int page){
+    private void populateSystemSelectorMenu(InventoryHolder holder, ChestRouterSystem dataManager, int page){
         // this method can be extended for pagination not supported yet
         if(!(holder instanceof ConfigGuiHolder configHolder)) return;
         Inventory gui = configHolder.getInventory();
 
         gui.clear();
 
-        List<String> systems = List.of(""); //dataManager.getAllSystemNames();
+        List<String> systems = chestRouterManager.getAllSystemNames();
         int perPage = 45;
         int start = page * perPage;
 
         IntStream.iterate(0, i -> i < perPage && (start + i) < systems.size(), i -> i + 1)
                  .forEachOrdered(i -> {
                      String system = systems.get(start + i);
+                     List<Component> lore = new ArrayList<>();
+                     lore.add(Component.text("Click to select this system " + system.toUpperCase()));
+                     if(system.equalsIgnoreCase(dataManager.getName())){
+                         lore.add(Component.text("(Currently Selected)", NamedTextColor.YELLOW));
+                     }
                      ItemStack paper = createGuiItem(
-                             GuiIcon.SYSTEM.material(),
+                             GuiIcon.CHANGE_SYSTEM.material(),
                              Component.text(system, NamedTextColor.WHITE),
-                             List.of(Component.text("Click to select this system."))
-                                                    );
+                             lore);
                      gui.setItem(i, paper);
                  });
 
@@ -274,7 +287,7 @@ public class GuiManager{
                     createGuiItem(GuiIcon.EXIT.material(), Component.text("Back"), List.of()));
     }
 
-    private void populateSettingsMenu(InventoryHolder holder){
+    private void populateSettingsMenu(InventoryHolder holder, ChestRouterSystem dataManager){
         if(!(holder instanceof ConfigGuiHolder configHolder)) return;
         Inventory gui = configHolder.getInventory();
         SmartChest chest = configHolder.getChest();
@@ -304,7 +317,7 @@ public class GuiManager{
                 case RECEIVER -> createGuiItem(GuiIcon.TYPE_RECEIVER.material(), name, lore);
                 case OVERFLOW -> createGuiItem(GuiIcon.TYPE_OVERFLOW.material(), name, lore);
                 case NONE -> createGuiItem(GuiIcon.TYPE_NONE.material(), name, lore);
-                default -> null; // Should never happen
+                // Should never happen
             };
 
             gui.setItem(slot, icon);
@@ -318,7 +331,7 @@ public class GuiManager{
                        )));
     }
 
-    private void populateInfoMenu(InventoryHolder holder){
+    private void populateInfoMenu(InventoryHolder holder, ChestRouterSystem dataManager){
         if(!(holder instanceof ConfigGuiHolder configHolder)) return;
 
         Inventory gui = configHolder.getInventory();
@@ -327,7 +340,7 @@ public class GuiManager{
         gui.clear();
 
         ChestType type = dataManager.getChestType(chest);
-        String system = "Not implemented yet"; //dataManager.getSystemNameForChest(chest);
+        String system = dataManager.getName();
         int filterCount = dataManager.getFilters(chest).size();
 
         List<Component> infoLines = List.of(

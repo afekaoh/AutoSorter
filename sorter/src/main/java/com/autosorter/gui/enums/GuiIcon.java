@@ -10,6 +10,7 @@ public enum GuiIcon{
     TYPE_OVERFLOW(Material.BUCKET),
     TYPE_NONE(Material.SNOW_BLOCK),
     SYSTEM(Material.COMPASS),
+    CHANGE_SYSTEM(Material.PAPER),
     FILTERS_ACTIVE(Material.TUBE_CORAL_BLOCK),
     FILTERS_INACTIVE(Material.DEAD_TUBE_CORAL_BLOCK),
     INFO(Material.BOOK),

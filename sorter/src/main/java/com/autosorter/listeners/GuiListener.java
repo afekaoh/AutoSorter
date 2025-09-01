@@ -1,6 +1,7 @@
 package com.autosorter.listeners;
 
 import com.autosorter.AutoSorter;
+import com.autosorter.router.ChestRouterManager;
 import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.ConfigGuiHolder;
 import com.autosorter.gui.GuiManager;
@@ -9,6 +10,7 @@ import com.autosorter.gui.enums.GuiSlot;
 import com.autosorter.model.ChestType;
 import com.autosorter.model.SmartChest;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -29,12 +31,12 @@ import java.util.stream.IntStream;
 public class GuiListener implements Listener{
 
     private final AutoSorter plugin;
-    private final ChestRouterSystem dataManager;
+    private final ChestRouterManager chestRouterManager;
     private final GuiManager guiManager; // Need this to refresh GUI
 
-    public GuiListener(AutoSorter plugin, ChestRouterSystem dataManager, GuiManager guiManager){
+    public GuiListener(AutoSorter plugin, ChestRouterManager chestRouterManager, GuiManager guiManager){
         this.plugin = plugin;
-        this.dataManager = dataManager;
+        this.chestRouterManager = chestRouterManager;
         this.guiManager = guiManager;
     }
 
@@ -61,6 +63,7 @@ public class GuiListener implements Listener{
             return; // It should be as it was checked in onInventoryClick but just in case
 
         SmartChest chest = holder.getChest();
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
         GuiMenuType type;
         Player player = (Player) event.getWhoClicked();
         int slot = event.getRawSlot();
@@ -74,7 +77,7 @@ public class GuiListener implements Listener{
             return; // Exit doesn't require opening a new menu
         }
         GuiManager.markIgnoreClose(player.getUniqueId());
-        Bukkit.getScheduler().runTask((plugin), () -> guiManager.openMenu(player, chest, type));
+        Bukkit.getScheduler().runTask((plugin), () -> guiManager.openMenu(player, chest, type, dataManager));
     }
 
     private void handleFiltersMenuClick(InventoryClickEvent event){
@@ -82,6 +85,7 @@ public class GuiListener implements Listener{
             return; // It should be as it was checked in onInventoryClick but just in case
 
         SmartChest chest = holder.getChest();
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
         Player player = (Player) event.getWhoClicked();
         int rawSlot = event.getRawSlot();
         Inventory guiInventory = event.getView().getTopInventory();
@@ -93,7 +97,8 @@ public class GuiListener implements Listener{
         if(rawSlot == GuiSlot.FILTERS_RETURN.slot()){
             event.setCancelled(true); // Prevent item movement in non-receiver chests
 
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN,
+                                                                            dataManager));
             return;
         }
         if(!isReceiver){
@@ -109,7 +114,8 @@ public class GuiListener implements Listener{
 
                 GuiManager.markIgnoreClose(player.getUniqueId());
                 Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.FILTERS,
-                                                                                true)); // Open confirmation menu
+                                                                                true, dataManager)); // Open
+                // confirmation menu
             }
             return;
         }
@@ -130,7 +136,8 @@ public class GuiListener implements Listener{
                 }
             }
             player.sendMessage(Component.text("All filters cleared!", NamedTextColor.GREEN));
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.FILTERS));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.FILTERS,
+                                                                            dataManager));
             return;
         }
         if(rawSlot == GuiSlot.FILTERS_CONFIRM_CLEAR_NO.slot() && holder.isConfirmClearFilters()){ // Cancel clear
@@ -138,7 +145,8 @@ public class GuiListener implements Listener{
             event.setCancelled(true); // Prevent item movement
 
             GuiManager.markIgnoreClose(player.getUniqueId());
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.FILTERS));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.FILTERS,
+                                                                            dataManager));
             return;
         }
 
@@ -256,6 +264,7 @@ public class GuiListener implements Listener{
             return; // It should be as it was checked in onInventoryClick but just in case
 
         SmartChest chest = holder.getChest();
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
         Player player = (Player) event.getWhoClicked();
         int rawSlot = event.getRawSlot();
         event.setCancelled(true); // Prevent item movement
@@ -274,12 +283,14 @@ public class GuiListener implements Listener{
                                              .append(Component.text(selectedType.name()).colorIfAbsent(NamedTextColor.GOLD));
             player.sendMessage(typeMessage);
             GuiManager.markIgnoreClose(player.getUniqueId());
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.SETTINGS));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.SETTINGS,
+                                                                            dataManager));
             return; // Refresh the GUI to reflect the new type
         }
 
         if(rawSlot == GuiSlot.SETTINGS_RETURN.slot()){
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN,
+                                                                            dataManager));
         }
     }
 
@@ -288,30 +299,36 @@ public class GuiListener implements Listener{
             return; // It should be as it was checked in onInventoryClick but just in case
 
         SmartChest chest = holder.getChest();
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
         // not supported yet keep for future use
         event.setCancelled(true);
         Player player = (Player) event.getWhoClicked();
         int slot = event.getRawSlot();
         if(slot == GuiSlot.SYSTEM_RETURN.slot()){
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN,
+                                                                            dataManager));
+            return;
             // Return to main menu
         }
 
-        //        int slot = event.getRawSlot();
-//        ItemStack clicked = gui.getItem(slot);
-//        if(clicked == null) return;
-//
-//        if(slot == GuiSlot.SYSTEM_RETURN.slot()){
-//            guiManager.openMenu(player, chest, GuiMenuType.MAIN);
-//            return;
-//        }
-//
-//        String systemName = clicked.getItemMeta().getDisplayName();
-//        if(!systemName.isBlank()){
-//            dataManager.assignChestToSystem(chest, systemName);
-//            player.sendMessage("§aChest assigned to system: §f" + systemName);
-//            guiManager.openMenu(player, chest, GuiMenuType.MAIN);
-//        }
+        ItemStack clicked = event.getCurrentItem();
+        if(clicked == null || clicked.getType().isAir() || !clicked.hasItemMeta()
+           || !(clicked.getItemMeta().customName() instanceof TextComponent systemNameComponent)){
+            return; // Invalid click
+        }
+        ChestRouterSystem currentSystem = chestRouterManager.getSystemManagingChest(chest);
+        String systemName = systemNameComponent.content();
+
+        if(currentSystem.getName().equalsIgnoreCase(systemName)){
+            player.sendMessage("§eChest is already assigned to system: §f" + systemName);
+            return; // Already assigned to this system
+        }
+        if(!systemName.isBlank()){
+            chestRouterManager.changeChestSystem(chest, currentSystem.getName(), systemName);
+            player.sendMessage("§aChest assigned to system: §f" + systemName);
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.SYSTEM_SELECTOR,
+                                                                            dataManager));
+        }
     }
 
     private void handleInfoMenuClick(InventoryClickEvent event){
@@ -319,10 +336,12 @@ public class GuiListener implements Listener{
             return; // It should be as it was checked in onInventoryClick but just in case
 
         SmartChest chest = holder.getChest();
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
         Player player = (Player) event.getWhoClicked();
         int slot = event.getRawSlot();
         if(slot == GuiSlot.INFO_RETURN.slot()){
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN));
+            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.MAIN,
+                                                                            dataManager));
         }
     }
 
@@ -374,6 +393,7 @@ public class GuiListener implements Listener{
         if(holder.getMenuType() == GuiMenuType.FILTERS){
             SmartChest chest = holder.getChest();
             Inventory gui = event.getInventory();
+            var dataManager = chestRouterManager.getSystemManagingChest(chest);
 
             // Only save filters if it's a Receiver chest
             if(dataManager.getChestType(chest) == ChestType.RECEIVER){
@@ -400,6 +420,7 @@ public class GuiListener implements Listener{
     }
 
     private void syncFiltersFromGui(Inventory gui, SmartChest chest, boolean shouldRoute){
+        var dataManager = chestRouterManager.getSystemManagingChest(chest);
         List<ItemStack> filters = IntStream.rangeClosed(GuiSlot.FILTERS_START_SLOT.slot(),
                                                         GuiSlot.FILTERS_END_SLOT.slot())
                                            .mapToObj(gui::getItem)

@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
+import com.autosorter.router.ChestRouterManager;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -22,10 +23,10 @@ import com.autosorter.model.SmartChest;
 
 public class ChestDestructionListener implements Listener{
 
-    private final ChestRouterSystem chestRouterSystem;
+    private final ChestRouterManager chestRouterManager;
 
-    public ChestDestructionListener(ChestRouterSystem chestRouterSystem){
-        this.chestRouterSystem = chestRouterSystem;
+    public ChestDestructionListener(ChestRouterManager chestRouterManager){
+        this.chestRouterManager = chestRouterManager;
     }
 
     @EventHandler
@@ -41,6 +42,8 @@ public class ChestDestructionListener implements Listener{
         if(optionalChest.isEmpty())
             return; // Not a valid chest
         var chest = optionalChest.get();
+
+        ChestRouterSystem chestRouterSystem = chestRouterManager.getSystemManagingChest(chest);
 
         if(chestRouterSystem.isNotSorterChest(chest))
             return; // Not managed by the plugin
@@ -110,6 +113,7 @@ public class ChestDestructionListener implements Listener{
                 continue; // Not a valid chest
 
             var chest = optinalChest.get();
+            ChestRouterSystem chestRouterSystem = chestRouterManager.getSystemManagingChest(chest);
             Location normalized = chest.getLocation();
 
             if(alreadyProcessed.contains(normalized))

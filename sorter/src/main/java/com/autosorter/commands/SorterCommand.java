@@ -10,6 +10,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Map;
 
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
@@ -36,16 +37,17 @@ public class SorterCommand implements CommandExecutor{
             sender.sendMessage("Only players can use this command.");
             return true;
         }
-        if(args.length > 0 && args[0].equalsIgnoreCase("list")){
-            var rm = plugin.getChestDataManager().getRouteMap();
-            if(rm.isEmpty()){
+        if(args.length > 0 && args[0].equalsIgnoreCase("systems")){
+            Map<String, Integer> rm = plugin.getSystemsNamesAndChestCounts();
+            if(rm.isEmpty() || (rm.size() == 1 && rm.containsKey("default") && rm.get("default") == 0)){
                 player.sendMessage("§cNo chests configured yet.");
                 return true;
             }
-            player.sendMessage("§aConfigured chests:");
-            rm.forEach((material, chests) -> {
-                String chestInfo = "§e" + material.name() + " §7-> " + chests.size() + " chests";
-                player.sendMessage(chestInfo);
+            player.sendMessage(Component.text("Configured Chest Systems:").colorIfAbsent(NamedTextColor.GOLD));
+            rm.forEach((name, count) -> {
+                var message = Component.text("- " + name + ": " + count + " chest"
+                                             + (count == 1 ? "" : "s")).colorIfAbsent(NamedTextColor.YELLOW);
+                player.sendMessage(message);
             });
             return true;
         }
@@ -85,6 +87,58 @@ public class SorterCommand implements CommandExecutor{
             player.getInventory().addItem(SortingWand.createWand());
             player.updateInventory(); // Ensure the inventory is updated
             player.sendMessage(Component.text("You received a Sorting Wand!").colorIfAbsent(NamedTextColor.GREEN));
+            return true;
+        }
+        else if(args.length == 1 && args[0].equalsIgnoreCase("addSystem")){
+            player.sendMessage(Component.text("Usage: /sortchest addSystem <systemName>")
+                                        .colorIfAbsent(NamedTextColor.YELLOW));
+            return true;
+        }
+        else if(args.length == 2 && args[0].equalsIgnoreCase("addSystem")){
+            String systemName = args[1];
+            if(systemName.contains(".") || systemName.contains(" ")){
+                player.sendMessage(Component.text("System name cannot contain spaces or dots.")
+                                            .colorIfAbsent(NamedTextColor.RED));
+                return true;
+            }
+            boolean added = plugin.addChestRoutingSystem(systemName);
+            if(added){
+                player.sendMessage(Component.text("Added new chest routing system: " + systemName)
+                                            .colorIfAbsent(NamedTextColor.GREEN));
+            }
+            else {
+                player.sendMessage(Component.text("A chest routing system with that name already exists.")
+                                            .colorIfAbsent(NamedTextColor.RED));
+            }
+            return true;
+        }
+        else if(args.length == 1 && args[0].equalsIgnoreCase("removeSystem")){
+            player.sendMessage(Component.text("Usage: /sortchest removeSystem <systemName>")
+                                        .colorIfAbsent(NamedTextColor.YELLOW));
+            return true;
+        }
+        else if(args.length == 2 && args[0].equalsIgnoreCase("removeSystem")){
+            String systemName = args[1];
+            if(systemName.equals("default")){
+                player.sendMessage(Component.text("The default system cannot be removed.")
+                                            .colorIfAbsent(NamedTextColor.RED));
+                return true;
+            }
+            boolean removed = plugin.removeChestRoutingSystem(systemName);
+            if(removed){
+                player.sendMessage(Component.text("Removed chest routing system: " + systemName)
+                                            .colorIfAbsent(NamedTextColor.GREEN));
+            }
+            else {
+                player.sendMessage(Component.text("No chest routing system found with that name.")
+                                            .colorIfAbsent(NamedTextColor.RED));
+            }
+            return true;
+        }
+        else if(args.length > 0){
+            player.sendMessage(Component.text("Unknown subcommand. Available subcommands: systems, backup, wand, " +
+                                              "addSystem, removeSystem")
+                                        .colorIfAbsent(NamedTextColor.RED));
             return true;
         }
         Block targetBlock = player.getTargetBlockExact(5); // 5 blocks range

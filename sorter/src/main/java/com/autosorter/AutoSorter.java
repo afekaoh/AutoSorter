@@ -1,24 +1,26 @@
 package com.autosorter;
 
 import com.autosorter.commands.SorterCommand;
+import com.autosorter.commands.TabCompletion;
+import com.autosorter.router.ChestRouterManager;
 import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.GuiManager;
 import com.autosorter.listeners.ChestDestructionListener;
 import com.autosorter.listeners.GuiListener;
 import com.autosorter.listeners.RoutingListener;
 import com.autosorter.listeners.WandListener;
-import com.autosorter.model.RouterManager;
 import com.autosorter.utils.ChestPersistenceManager;
-import com.autosorter.utils.ChestPersistenceManager.RoutingDataRecord;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.Objects;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class AutoSorter extends JavaPlugin{
 
-    private ChestRouterSystem chestRouterSystem;
+    //    private ChestRouterSystem chestRouterSystem;
+    private ChestRouterManager chestRouterManager;
     private ChestPersistenceManager persistenceManager;
 
     @Override
@@ -27,46 +29,42 @@ public class AutoSorter extends JavaPlugin{
         // Load configuration if needed
         if(!getDataFolder().exists())
             getDataFolder().mkdirs();
-        // int intervalMinutes = getConfig().getInt("backup-interval-minutes", 10);
         this.persistenceManager = new ChestPersistenceManager(this);
         // Load existing chest data
-        RoutingDataRecord routingDataRecord;
+        Map<String, ChestRouterSystem> systems;
         try {
-            routingDataRecord = persistenceManager.loadChestsAndRouting();
+            systems = persistenceManager.loadChestsAndRouting();
         } catch(IOException e){
             getLogger().severe("Failed to load chest data: " + e.getMessage());
             return;
         }
-
-        // Initialize Managers
-        this.chestRouterSystem = new ChestRouterSystem(
-                routingDataRecord.inputChests(),
-                routingDataRecord.receiverChestsFilterMap(),
-                routingDataRecord.overflowChests());
-        GuiManager guiManager = new GuiManager(this.chestRouterSystem);
-        RouterManager routerManager = new RouterManager(this, this.chestRouterSystem);
-
+        this.chestRouterManager = new ChestRouterManager(this, systems);
+        if(systems.isEmpty()){
+            chestRouterManager.addSystem("default");
+        }
+        GuiManager guiManager = new GuiManager(this.chestRouterManager);
         // Register Commands
 
         // Register Sorter Command might be replaced with a costume item instead of a command.
         Objects.requireNonNull(getCommand("sortchest")).setExecutor(new SorterCommand(this, guiManager));
+        Objects.requireNonNull(getCommand("sortchest")).setTabCompleter(new TabCompletion(this.chestRouterManager));
 
         // Register Listeners
 
         // Register GUI Listener
         getServer()
                 .getPluginManager()
-                .registerEvents(new GuiListener(this, this.chestRouterSystem, guiManager), this);
+                .registerEvents(new GuiListener(this, this.chestRouterManager, guiManager), this);
 
         // Register Chest Breaking Listener
         getServer()
                 .getPluginManager()
-                .registerEvents(new ChestDestructionListener(this.chestRouterSystem), this);
+                .registerEvents(new ChestDestructionListener(this.chestRouterManager), this);
 
         // Register Routing Listener
         getServer()
                 .getPluginManager()
-                .registerEvents(new RoutingListener(this, chestRouterSystem, routerManager), this);
+                .registerEvents(new RoutingListener(this, this.chestRouterManager), this);
 
         // Register Wand Listener
         getServer()
@@ -84,18 +82,21 @@ public class AutoSorter extends JavaPlugin{
         getLogger().info("AutoSorter is disabling.");
     }
 
-    // Add getters if other classes need them
-    public ChestRouterSystem getChestDataManager(){
-        return chestRouterSystem;
-    }
-
     public void backupChests() throws IOException{
-        // Save any data if needed
-        var inputChests = this.chestRouterSystem.getInputChests();
-        var receiverChests = this.chestRouterSystem.getReceiverChestsFilterMap();
-        var overflowChests = this.chestRouterSystem.getOverflowChests();
-        this.persistenceManager.saveChestsAndRouting(inputChests, receiverChests, overflowChests);
+
+        this.persistenceManager.saveChestsAndRouting(chestRouterManager.getChestRouters());
         getLogger().info("AutoSorter backup saved to chest_data.yml.");
     }
 
+    public Map<String, Integer> getSystemsNamesAndChestCounts(){
+        return chestRouterManager.getSystemsNamesAndChestCounts();
+    }
+
+    public boolean addChestRoutingSystem(String systemName){
+        return chestRouterManager.addSystem(systemName);
+    }
+
+    public boolean removeChestRoutingSystem(String systemName){
+        return chestRouterManager.removeSystem(systemName);
+    }
 }
