@@ -121,10 +121,15 @@ public class ChestRouterManager{
 
     public ChestRouterSystem getSystemManagingChest(SmartChest smartChest){
         for(var system : this.chestRouters.values()){
+            if(system.getName().equalsIgnoreCase("default"))
+                continue;
             if(system.isChestInSystem(smartChest)){
                 return system;
             }
         }
+        /* All chest are in the default system if not changed.
+         If the chest is being checked than it is already part of the sorting and should be inside the default system
+        */
         return getDefaultSystem();
     }
 
@@ -144,14 +149,17 @@ public class ChestRouterManager{
             return;
         }
         var type = oldSystem.getChestType(chest);
+        List<ItemStack> filters = (type == ChestType.RECEIVER) ? oldSystem.getFilters(chest) : List.of();
+
+        oldSystem.removeChest(chest, true);
+        plugin.getLogger().info(() -> "removed chest from " + oldSystem.getName());
+
         newSystem.addChest(chest, type);
-        plugin.getLogger().info("added chest to " + newSystem.getName());
-        if(type == ChestType.RECEIVER){
-            var filters = oldSystem.getFilters(chest);
+        if(type == ChestType.RECEIVER && !filters.isEmpty()){
             newSystem.setFilters(chest, filters);
         }
-        oldSystem.removeChest(chest);
-        plugin.getLogger().info("removed chest from " + oldSystem.getName());
+        plugin.getLogger().info(() -> "added chest to " + newSystem.getName());
+
     }
 
     public Map<String, Integer> getSystemsNamesAndChestCounts(){

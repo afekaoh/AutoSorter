@@ -60,7 +60,7 @@ public class ChestDestructionListener implements Listener{
         }
 
         // Clean up plugin data
-        chestRouterSystem.removeChest(chest);
+        chestRouterSystem.removeChest(chest, false);
 
         var contents = chest.getInventory().getContents();
         for(ItemStack item : contents){
@@ -152,7 +152,7 @@ public class ChestDestructionListener implements Listener{
             }
 
             // Remove from plugin
-            chestRouterSystem.removeChest(chest);
+            chestRouterSystem.removeChest(chest, false);
 
             // Break and drop both sides
             if(chest.isDouble()){

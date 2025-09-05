@@ -48,19 +48,22 @@ public class ChestRouterSystem{
 
     // --- Chest Type ---
     public void setChestType(SmartChest chest, ChestType type){
-        this.removeChest(chest);
+        this.removeChest(chest, false);
         switch(type){
             case INPUT:
                 inputChests.add(chest);
+                allChests.add(chest);
                 break;
             case RECEIVER:
                 receiverChestsFilterMap.computeIfAbsent(chest, c -> new HashSet<>());
+                allChests.add(chest);
                 break;
             case OVERFLOW:
                 overflowChests.add(chest);
+                allChests.add(chest);
                 break;
             case NONE:
-                allChests.remove(chest);
+                // The chest is already removed then do nothing
                 break;
         }
     }
@@ -192,22 +195,22 @@ public class ChestRouterSystem{
         return overflowChests;
     }
 
-    public void removeChest(SmartChest chest){
+    public void removeChest(SmartChest chest, boolean isChange){
+        allChests.remove(chest);
         if(this.getChestType(chest) == ChestType.RECEIVER){
             routingMap.values().forEach(set -> set.remove(chest));
         }
         inputChests.remove(chest);
         overflowChests.remove(chest);
         var filters = receiverChestsFilterMap.remove(chest);
-        if(filters != null && !filters.isEmpty()){
+        if(!isChange && filters != null && !filters.isEmpty()){
+            // Optionally drop the filter items in the world if we remove not during change
             filters.forEach(item -> {
                 if(item != null && item.getType() != Material.AIR){
-                    // Optionally drop the filter items in the world
                     chest.getLocation().getWorld().dropItemNaturally(chest.getLocation(), item.clone());
                 }
             });
         }
-        allChests.remove(chest);
     }
 
     public void addChest(SmartChest chest, ChestType type){
@@ -223,6 +226,12 @@ public class ChestRouterSystem{
             case ChestType.RECEIVER:
                 receiverChestsFilterMap.computeIfAbsent(chest, c -> new HashSet<>());
                 allChests.add(chest);
+                break;
+            case ChestType.NONE:
+                allChests.add(chest);
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown chest type: " + type);
         }
     }
 
