@@ -2,18 +2,14 @@ package com.autosorter.router;
 
 import com.autosorter.model.ChestType;
 import com.autosorter.model.SmartChest;
-
+import com.autosorter.router.strategy.DefaultStrategy;
+import com.autosorter.router.strategy.RoutingStrategies;
+import com.autosorter.router.strategy.RoutingStrategy;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -26,22 +22,23 @@ public class ChestRouterSystem{
     private final Set<SmartChest> inputChests;
     private final Set<SmartChest> allChests;
     private final String name;
+    private RoutingStrategy strategy;
 
     // Snapshots for GUI caching
     private final Map<SmartChest, List<ItemStack>> lastFiltersSnapshot = new HashMap<>();
     private final Map<SmartChest, ChestType> lastTypeSnapshot = new HashMap<>();
 
-    public ChestRouterSystem(Set<SmartChest> inputChests, Map<SmartChest, Set<ItemStack>> receiverChestsFilterMap,
-                             Set<SmartChest> overflowChests, String name){
+    public ChestRouterSystem(String name, String strategy, Set<SmartChest> inputChests, Set<SmartChest> overflowChests, Map<SmartChest, Set<ItemStack>> receiverChestsFilterMap){
         this.overflowChests = overflowChests != null ? overflowChests : new HashSet<>();
         this.receiverChestsFilterMap = Objects.requireNonNullElseGet(receiverChestsFilterMap, HashMap::new);
         this.inputChests = inputChests != null ? inputChests : new HashSet<>();
+        RoutingStrategy routingStrategy = RoutingStrategies.create(strategy);
+        this.strategy = routingStrategy != null ? routingStrategy : new DefaultStrategy();
         this.routingMap = new HashMap<>();
         // Initialize routing map with existing receiver chests
         this.receiverChestsFilterMap.keySet().forEach(this::updateRoutingForChest);
-        this.allChests = Stream.of(this.receiverChestsFilterMap.keySet(), this.overflowChests, this.inputChests)
-                               .flatMap(Set::stream)
-                               .collect(Collectors.toSet());
+        this.allChests =
+                Stream.of(this.receiverChestsFilterMap.keySet(), this.overflowChests, this.inputChests).flatMap(Set::stream).collect(Collectors.toSet());
         this.name = name;
 
     }
@@ -69,16 +66,15 @@ public class ChestRouterSystem{
     }
 
     public ChestType getChestType(SmartChest chest){
-        if(inputChests.contains(chest)){
-            return ChestType.INPUT;
-        }
-        else if(receiverChestsFilterMap.containsKey(chest)){
-            return ChestType.RECEIVER;
-        }
-        else if(overflowChests.contains(chest)){
-            return ChestType.OVERFLOW;
-        }
-        else return ChestType.NONE; // Not found in any set
+        if(inputChests.contains(chest)) return ChestType.INPUT;
+
+        else if(receiverChestsFilterMap.containsKey(chest)) return ChestType.RECEIVER;
+
+        else if(overflowChests.contains(chest)) return ChestType.OVERFLOW;
+
+        else if(allChests.contains(chest)) return ChestType.NONE; // Not found in any type, but is part of the system
+
+        else return null; // Not part of the system
     }
 
     // --- List Chests ---
@@ -98,6 +94,7 @@ public class ChestRouterSystem{
         }
         // Update the map with the new filters
         receiverChestsFilterMap.put(chest, ourChestsfilterList);
+        updateRoutingIfChanged(chest);
     }
 
     public List<ItemStack> getFilters(SmartChest chest){
@@ -111,7 +108,7 @@ public class ChestRouterSystem{
     }
 
     public boolean isNotSorterChest(SmartChest chest){
-        return getChestType(chest) == ChestType.NONE;
+        return (getChestType(chest) == ChestType.NONE) || (getChestType(chest) == null);
     }
 
     public void cacheGuiSnapshot(SmartChest chest){
@@ -164,23 +161,17 @@ public class ChestRouterSystem{
                 continue; // Skip air items
             }
             routingMap.computeIfAbsent(mat, k -> new HashSet<>()).add(chest);
+            this.strategy.onTopologyChanged(this, mat); // Notify strategy of topology change
         }
 
     }
 
-    public SmartChest getBestRoutingTargetReceiver(ItemStack item){
-        var chests = routingMap.get(item.getType());
-        if(chests == null || chests.isEmpty()){
-            return null; // No chests available for this material
-        }
-        return chests.stream().filter(c -> c.canReceiveItem(item)).min(Comparator.comparing((SmartChest c) -> c.getLocation().getWorld().getName()).thenComparing(c -> c.getLocation().getBlockY()).thenComparing(c -> c.getLocation().getBlockX()).thenComparing(c -> c.getLocation().getBlockZ())).orElse(null);
+    public SmartChest getBestRoutingTargetReceiver(ItemStack itemToSort){
+        return this.strategy.pickReceiver(this, itemToSort);
     }
 
     public SmartChest getBestRoutingTargetOverFlow(ItemStack itemToSort){
-        if(overflowChests.isEmpty()){
-            return null; // No overflow chests available
-        }
-        return overflowChests.stream().filter(c -> c.canReceiveItem(itemToSort)).min(Comparator.comparing((SmartChest c) -> c.getLocation().getWorld().getName()).thenComparing(c -> c.getLocation().getBlockY()).thenComparing(c -> c.getLocation().getBlockX()).thenComparing(c -> c.getLocation().getBlockZ())).orElse(null);
+        return this.strategy.pickOverflow(this, itemToSort);
     }
 
     public Set<SmartChest> getInputChests(){
@@ -203,6 +194,9 @@ public class ChestRouterSystem{
         inputChests.remove(chest);
         overflowChests.remove(chest);
         var filters = receiverChestsFilterMap.remove(chest);
+        for(var filter : filters)
+            // Notify strategy of topology change for all materials
+            strategy.onTopologyChanged(this, filter.getType());
         if(!isChange && filters != null && !filters.isEmpty()){
             // Optionally drop the filter items in the world if we remove not during change
             filters.forEach(item -> {
@@ -214,6 +208,9 @@ public class ChestRouterSystem{
     }
 
     public void addChest(SmartChest chest, ChestType type){
+        if(type == null){
+            type = ChestType.NONE;
+        }
         switch(type){
             case ChestType.INPUT:
                 inputChests.add(chest);
@@ -256,5 +253,30 @@ public class ChestRouterSystem{
 
     public int getChestsCount(){
         return this.allChests.size();
+    }
+
+
+    public RoutingStrategy getStrategy(){
+        return strategy;
+    }
+
+    public String getStrategyId(){
+        return this.strategy.getId();
+    }
+
+    public void setStrategy(@NotNull RoutingStrategy strategy){
+        this.strategy = strategy;
+    }
+
+    public void setStrategyById(@NotNull String strategyId){
+        RoutingStrategy routingStrategy = RoutingStrategies.create(strategyId);
+        if(routingStrategy == null){
+            throw new IllegalArgumentException("Unknown strategy ID: " + strategyId);
+        }
+        this.strategy = routingStrategy;
+        // Notify strategy of topology change for all materials
+        for(Material mat : routingMap.keySet()){
+            this.strategy.onTopologyChanged(this, mat);
+        }
     }
 }

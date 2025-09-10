@@ -118,7 +118,8 @@ public class GuiManager{
                 }
             }
         }
-        ChestType currentType = dataManager.getChestType(chest);
+        ChestType currentType = dataManager.getChestType(chest) == null ? ChestType.NONE :
+                                dataManager.getChestType(chest);
         var filtersNumber = dataManager.getFilters(chest).size();
 
         // Use GuiSlot and GuiIcon enums here
@@ -161,9 +162,13 @@ public class GuiManager{
                                                            ));
         gui.setItem(GuiSlot.MAIN_FILTERS.slot(), filtersButton);
 
-//        ItemStack infoButton = createGuiItem(GuiIcon.INFO.material(),
-//                                             Component.text("Chest Info"), List.of());
-//        gui.setItem(GuiSlot.MAIN_INFO.slot(), infoButton);
+        ItemStack infoButton = createGuiItem(GuiIcon.INFO.material(),
+                                             Component.text("Chest Info"),
+                                             List.of(Component.text("Current Strategy:", NamedTextColor.GRAY)
+                                                              .append(Component.space())
+                                                              .append(Component.text(dataManager.getStrategyId(),
+                                                                                     NamedTextColor.YELLOW))));
+        gui.setItem(GuiSlot.MAIN_INFO.slot(), infoButton);
 
         ItemStack exitButton = createGuiItem(
                 GuiIcon.EXIT.material(),

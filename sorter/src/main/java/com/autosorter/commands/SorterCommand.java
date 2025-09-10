@@ -5,6 +5,8 @@ import com.autosorter.gui.GuiManager;
 import com.autosorter.model.SmartChest;
 import com.autosorter.model.SortingWand;
 
+import com.autosorter.router.ChestRouterSystem;
+import com.autosorter.router.strategy.RoutingStrategies;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
@@ -135,9 +137,51 @@ public class SorterCommand implements CommandExecutor{
             }
             return true;
         }
+        // /sortchest changeStrategy <systemName> <strategyName>
+        else if(args.length == 1 && args[0].equalsIgnoreCase("changeStrategy")){
+            player.sendMessage(Component.text("Usage: /sortchest changeStrategy <systemName> <strategyName>")
+                                        .colorIfAbsent(NamedTextColor.YELLOW));
+            // Optional: list available strategies
+            var ids = String.join(", ",
+                                  RoutingStrategies.allIds().stream().sorted(String::compareToIgnoreCase).toList());
+            player.sendMessage(Component.text("Available strategies: " + ids).colorIfAbsent(NamedTextColor.GRAY));
+            return true;
+        }
+        else if(args.length == 3 && args[0].equalsIgnoreCase("changeStrategy")){
+            String systemName = args[1];
+            String strategyId = args[2];
+
+            ChestRouterSystem sys = plugin.getChestRouterManager().getSystem(systemName);
+            if(sys == null){
+                player.sendMessage(Component.text("No chest routing system found with that name.")
+                                            .colorIfAbsent(NamedTextColor.RED));
+                return true;
+            }
+            var strat = RoutingStrategies.create(strategyId); // factory: fresh instance per system
+            if(strat == null){
+                var ids = String.join(", ",
+                                      RoutingStrategies.allIds().stream().sorted(String::compareToIgnoreCase).toList());
+                player.sendMessage(Component.text("Unknown strategy. Available: " + ids)
+                                            .colorIfAbsent(NamedTextColor.RED));
+                return true;
+            }
+
+            sys.setStrategy(strat);
+
+            // Persist immediately (two common options — pick the one you have available)
+            try {
+                plugin.backupChests();
+            } catch(IOException e){
+                throw new RuntimeException(e);
+            }
+
+            player.sendMessage(Component.text("Strategy for " + systemName + " set to " + strat.getId() + ".")
+                                        .colorIfAbsent(NamedTextColor.GREEN));
+            return true;
+        }
         else if(args.length > 0){
             player.sendMessage(Component.text("Unknown subcommand. Available subcommands: systems, backup, wand, " +
-                                              "addSystem, removeSystem")
+                                              "addSystem, removeSystem, changeStrategy")
                                         .colorIfAbsent(NamedTextColor.RED));
             return true;
         }

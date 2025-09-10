@@ -36,7 +36,7 @@ public class ChestRouterManager{
     public boolean addSystem(String systemName){
         if(chestRouters.containsKey(systemName))
             return false;
-        chestRouters.put(systemName, new ChestRouterSystem(null, null, null, systemName));
+        chestRouters.put(systemName, new ChestRouterSystem(systemName, null, null, null, null));
         return true;
     }
 
@@ -97,9 +97,16 @@ public class ChestRouterManager{
     }
 
     public boolean tryRouteItemToReceiver(String systemName, ItemStack item){
-        if(!chestRouters.containsKey(systemName))
-            return false;
-        return tryRouteItemToTarget(item, this.chestRouters.get(systemName).getBestRoutingTargetReceiver(item));
+        ChestRouterSystem sys = chestRouters.get(systemName);
+        if (sys == null) return false;
+
+        SmartChest target = sys.getBestRoutingTargetReceiver(item);
+        boolean ok = tryRouteItemToTarget(item, target);
+        if (ok && target != null) {
+            // advance strategy pointer for this material (only on success)
+            sys.getStrategy().onSuccessfulInsert(sys, item.getType(), target);
+        }
+        return ok;
     }
 
     public boolean tryRouteItemToOverFlow(String systemName, ItemStack item){

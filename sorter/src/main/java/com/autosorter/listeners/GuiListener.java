@@ -283,8 +283,12 @@ public class GuiListener implements Listener{
                                              .append(Component.text(selectedType.name()).colorIfAbsent(NamedTextColor.GOLD));
             player.sendMessage(typeMessage);
             GuiManager.markIgnoreClose(player.getUniqueId());
-            Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.SETTINGS,
-                                                                            dataManager));
+            if(selectedType != ChestType.RECEIVER)
+                Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.SETTINGS,
+                                                                                dataManager));
+            else
+                Bukkit.getScheduler().runTask(plugin, () -> guiManager.openMenu(player, chest, GuiMenuType.FILTERS,
+                                                                                dataManager));
             return; // Refresh the GUI to reflect the new type
         }
 

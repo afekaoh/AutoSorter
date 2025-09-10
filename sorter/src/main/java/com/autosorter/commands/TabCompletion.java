@@ -1,6 +1,7 @@
 package com.autosorter.commands;
 
 import com.autosorter.router.ChestRouterManager;
+import com.autosorter.router.strategy.RoutingStrategies;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
@@ -37,12 +38,24 @@ public class TabCompletion implements TabCompleter{
                                  .toList();
                 }
                 else if(args.length == 2){
-                    if(args[0].equalsIgnoreCase("removeSystem")){
+                    if(args[0].equalsIgnoreCase("removeSystem") || args[0].equalsIgnoreCase("changeStrategy")){
+                        String partial = args[1].toLowerCase();
                         return chestRouterManager.getChestRouters()
                                                  .keySet()
                                                  .stream()
+                                                 .filter(s -> s.toLowerCase().startsWith(partial))
                                                  .filter(s -> !s.equalsIgnoreCase("default"))
                                                  .sorted(String::compareToIgnoreCase).toList();
+                    }
+                }
+                else if(args.length == 3){
+                    if(args[0].equalsIgnoreCase("chageStratagy") || args[0].equalsIgnoreCase("changeStrategy")){
+                        String partial = args[2].toLowerCase();
+                        return RoutingStrategies.allIds()
+                                                .stream()
+                                                .filter(id -> id.toLowerCase().startsWith(partial))
+                                                .sorted(String::compareToIgnoreCase)
+                                                .toList();
                     }
                 }
             }

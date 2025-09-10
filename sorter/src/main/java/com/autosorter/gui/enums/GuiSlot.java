@@ -5,6 +5,7 @@ public enum GuiSlot{
     MAIN_SETTINGS(12),
     MAIN_FILTERS(13),
     MAIN_CHANGE_SYSTEM(14),
+    MAIN_INFO(15),
     MAIN_EXIT(32),
     // --- Filters Menu ---
     FILTERS_START_SLOT(0),
