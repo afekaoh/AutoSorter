@@ -12,6 +12,7 @@ import com.autosorter.listeners.WandListener;
 import com.autosorter.utils.ChestPersistenceManager;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -19,57 +20,34 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class AutoSorter extends JavaPlugin{
 
-    //    private ChestRouterSystem chestRouterSystem;
     private ChestRouterManager chestRouterManager;
     private ChestPersistenceManager persistenceManager;
 
     @Override
     public void onEnable(){
         getLogger().info("AutoSorter is enabling!");
-        // Load configuration if needed
-        if(!getDataFolder().exists())
-            getDataFolder().mkdirs();
-        this.persistenceManager = new ChestPersistenceManager(this);
-        // Load existing chest data
-        Map<String, ChestRouterSystem> systems;
-        try {
-            systems = persistenceManager.loadChestsAndRouting();
-        } catch(IOException e){
-            getLogger().severe("Failed to load chest data: " + e.getMessage());
-            return;
-        }
-        this.chestRouterManager = new ChestRouterManager(this, systems);
-        if(systems.isEmpty()){
-            chestRouterManager.addSystem("default");
-        }
-        GuiManager guiManager = new GuiManager(this.chestRouterManager);
-        // Register Commands
 
-        // Register Sorter Command might be replaced with a costume item instead of a command.
+        // Load existing chest data
+        this.persistenceManager = new ChestPersistenceManager(this);
+        this.chestRouterManager = new ChestRouterManager(this, persistenceManager.loadChestsAndRouting());
+
+        // Initialize GUI Manager
+        GuiManager guiManager = new GuiManager(this.chestRouterManager);
+
+        // Register Commands
         Objects.requireNonNull(getCommand("sortchest")).setExecutor(new SorterCommand(this, guiManager));
         Objects.requireNonNull(getCommand("sortchest")).setTabCompleter(new TabCompletion(this.chestRouterManager));
 
         // Register Listeners
+        var listeners = List.of(
+                new GuiListener(this, this.chestRouterManager, guiManager),
+                new ChestDestructionListener(this.chestRouterManager),
+                new RoutingListener(this, this.chestRouterManager),
+                new WandListener(guiManager)
+                               );
 
-        // Register GUI Listener
-        getServer()
-                .getPluginManager()
-                .registerEvents(new GuiListener(this, this.chestRouterManager, guiManager), this);
-
-        // Register Chest Breaking Listener
-        getServer()
-                .getPluginManager()
-                .registerEvents(new ChestDestructionListener(this.chestRouterManager), this);
-
-        // Register Routing Listener
-        getServer()
-                .getPluginManager()
-                .registerEvents(new RoutingListener(this, this.chestRouterManager), this);
-
-        // Register Wand Listener
-        getServer()
-                .getPluginManager()
-                .registerEvents(new WandListener(guiManager), this);
+        // Register all listeners
+        listeners.forEach(listener -> getServer().getPluginManager().registerEvents(listener, this));
     }
 
     @Override
@@ -98,5 +76,9 @@ public class AutoSorter extends JavaPlugin{
 
     public boolean removeChestRoutingSystem(String systemName){
         return chestRouterManager.removeSystem(systemName);
+    }
+
+    public ChestRouterManager getChestRouterManager(){
+        return chestRouterManager;
     }
 }

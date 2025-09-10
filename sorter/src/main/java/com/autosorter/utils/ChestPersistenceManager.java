@@ -2,7 +2,10 @@ package com.autosorter.utils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -18,13 +21,18 @@ import com.autosorter.router.ChestRouterSystem;
 
 
 public class ChestPersistenceManager{
-    private final static String CONFIG_FILE_NAME = "chest_data.yml";
+    private static final String CONFIG_FILE_NAME = "chest_data.yml";
+    public static final String BASE_PATH = "routingSystems";
     private final File configFile;
     private final AutoSorter plugin;
 
     public ChestPersistenceManager(AutoSorter plugin){
         this.plugin = plugin;
-        this.configFile = new File(plugin.getDataFolder(), CONFIG_FILE_NAME);
+        // Load configuration if needed
+        File dataFolder = plugin.getDataFolder();
+        if(!dataFolder.exists()) dataFolder.mkdirs();
+
+        this.configFile = new File(dataFolder, CONFIG_FILE_NAME);
     }
 
     private String serializeLocation(Location loc){
@@ -40,37 +48,67 @@ public class ChestPersistenceManager{
         return new Location(world, x, y, z);
     }
 
-    public void saveChestsAndRouting(Map<String, ChestRouterSystem> systems) throws IOException{
+    public void saveChestsAndRouting(Map<String, ChestRouterSystem> systems){
         YamlConfiguration config = new YamlConfiguration();
 
-        for(var chestSystem : systems.entrySet()){
-            String sysId = chestSystem.getKey();
-            ChestRouterSystem system = chestSystem.getValue();
+        systems.forEach((sysId, system) -> {
+            String systemBase = path(BASE_PATH, sysId);
 
-            String base = "routingSystems." + sysId;
-            var inputChests = system.getInputChests();
-            var overflowChests = system.getOverflowChests();
-            var receiverChestFilterMap = system.getReceiverChestsFilterMap();
+            // Save strategy
+            String strategyPath = path(systemBase, "strategy");
+            config.set(strategyPath, system.getStrategyId().toLowerCase());
 
-            config.set(base + ".input-chests", inputChests
-                    .stream()
-                    .map(c -> serializeLocation(c.getLocation()))
-                    .toList());
+            // Save chests
 
-            config.set(base + ".overflow-chests",
-                       overflowChests.stream().map(c -> serializeLocation(c.getLocation())).toList());
+            // Input chests
+            String inputPath = path(systemBase, "input-chests");
+            config.set(inputPath, system.getInputChests()
+                                        .stream()
+                                        .map(c -> serializeLocation(c.getLocation()))
+                                        .toList());
 
-            Map<String, List<String>> receivingSection = new HashMap<>();
-            for(var entry : receiverChestFilterMap.entrySet()){
-                String chestLocation = serializeLocation(entry.getKey().getLocation());
-                Set<ItemStack> filters = entry.getValue();
-                List<String> filtersAsStrings = filters.stream().map(this::serializeItemStack).toList();
-                receivingSection.put(chestLocation, filtersAsStrings);
+            // Overflow chests
+            String overflowPath = path(systemBase, "overflow-chests");
+            config.set(overflowPath, system.getOverflowChests()
+                                           .stream()
+                                           .map(c -> serializeLocation(c.getLocation())).
+                                           toList());
+
+            // Receiving chests and their filters
+            String receivingPath = path(systemBase, "receiving-map");
+            config.set(receivingPath, system.getReceiverChestsFilterMap()
+                                            .entrySet()
+                                            .stream()
+                                            .collect(Collectors.toMap(
+                                                    entry -> serializeLocation(entry.getKey().getLocation()),
+                                                    entry -> entry.getValue()
+                                                                  .stream()
+                                                                  .map(this::serializeItemStack)
+                                                                  .toList())));
+        });
+        saveConfig(config);
+    }
+
+    private void saveConfig(YamlConfiguration config){
+        try {
+            if(configFile.exists()){
+                String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
+                File bak = new File(configFile.getParentFile(), path(CONFIG_FILE_NAME, ts, "bak"));
+                Files.copy(configFile.toPath(), bak.toPath());
             }
-            config.set(base + ".receiving-map", receivingSection);
+            // 2) Write to a temp file
+            File tmp = new File(configFile.getParentFile(), CONFIG_FILE_NAME + ".tmp");
+            config.save(tmp);
+            // 3) Atomic move into place if supported; otherwise replace
+            try {
+                Files.move(tmp.toPath(), configFile.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                           StandardCopyOption.REPLACE_EXISTING);
+            } catch(IOException atomicNotSupported){
+                Files.move(tmp.toPath(), configFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch(IOException e){
+            plugin.getLogger().severe("Failed to save chest data: " + e.getMessage());
         }
-
-        config.save(this.configFile);
     }
 
     private String serializeItemStack(ItemStack item){
@@ -98,68 +136,79 @@ public class ChestPersistenceManager{
         return new ItemStack(material, amount);
     }
 
-    public Map<String, ChestRouterSystem> loadChestsAndRouting() throws IOException{
+    public Map<String, ChestRouterSystem> loadChestsAndRouting(){
         YamlConfiguration config = YamlConfiguration.loadConfiguration(this.configFile);
-        Map<String, ChestRouterSystem> systems = new HashMap<>();
 
         // check if legacy format
-        if(config.contains("input-chests") || config.contains("overflow-chests") || config.contains("receiving-map")){
+        if(config.contains("input-chests") || config.contains("overflow-chests") || config.contains("receiving-map"))
             // legacy format detected, load single default system
-            plugin.getLogger().info("Legacy chest configuration format detected, loading single default system.");
-            var singleSystem = getSingleSystem(config, true, "routingSystems.default");
-            systems.put("default", singleSystem);
-        }
-        else if(config.contains("routingSystems")){
-            ConfigurationSection routingSystemsSection = config.getConfigurationSection("routingSystems");
-            if(routingSystemsSection != null){
-                for(String systemId : routingSystemsSection.getKeys(false)){
-                    var system = getSingleSystem(config, false, "routingSystems." + systemId);
-                    systems.put(systemId, system);
-                }
-            }
-        }
-        return systems;
+            return new HashMap<>(Map.of("default", getSingleSystem(config, true, path(BASE_PATH, "default"))));
+
+
+        ConfigurationSection routingSystemsSection = config.getConfigurationSection(BASE_PATH);
+
+        if(routingSystemsSection == null) return new HashMap<>();
+
+        return routingSystemsSection.getKeys(false)
+                                    .stream()
+                                    .collect(Collectors.toMap(
+                                            systemId -> systemId,
+                                            systemId -> getSingleSystem(config, false, path(BASE_PATH, systemId)),
+                                            (a, b) -> {throw new IllegalStateException("Duplicate key");},
+                                            HashMap::new));
+
     }
 
-    private ChestRouterSystem getSingleSystem(YamlConfiguration config, Boolean isLegacy, String base){
-        String input_path = isLegacy ? "input-chests" : base + ".input-chests";
-        String overflow_path = isLegacy ? "overflow-chests" : base + ".overflow-chests";
-        String receiving_path = isLegacy ? "receiving-map" : base + ".receiving-map";
-        var inputChests = new HashSet<>(
-                config.getStringList(input_path)
-                      .stream()
-                      .map(this::deserializeLocation)
-                      .map(l -> SmartChest.from(l.getBlock()).orElse(null))
-                      .filter(Objects::nonNull)
-                      .toList());
+    private ChestRouterSystem getSingleSystem(YamlConfiguration config, Boolean isLegacy, String systemId){
+        String inputPath = getCorrectPath(isLegacy, systemId, "input-chests");
+        String overflowPath = getCorrectPath(isLegacy, systemId, "overflow-chests");
+        String receivingPath = getCorrectPath(isLegacy, systemId, "receiving-map");
+        String strategyPath = path(BASE_PATH, systemId, "strategy");
 
-        var overflowChests = new HashSet<>(
-                config.getStringList(overflow_path)
-                      .stream()
-                      .map(this::deserializeLocation)
-                      .map(l -> SmartChest.from(l.getBlock()).orElse(null))
-                      .filter(Objects::nonNull)
-                      .toList());
+        String strategyId = config.getString(strategyPath, "default");
 
-        ConfigurationSection receivers = config.getConfigurationSection(receiving_path);
-        Map<SmartChest, Set<ItemStack>> receiverChestFilterMap = new HashMap<>();
-        if(receivers != null){
-            for(String locationKey : receivers.getKeys(false)){
-                Location loc = deserializeLocation(locationKey);
-                var optionalChest = SmartChest.from(loc.getBlock());
-                if(optionalChest.isEmpty()){
-                    continue; // Skip if not a valid SmartChest
-                }
-                var chest = optionalChest.get(); // Get the SmartChest instance
-                Set<ItemStack> filters = new HashSet<>();
-                receivers.getStringList(locationKey)
+        HashSet<SmartChest> inputChests = config.getStringList(inputPath)
+                                                .stream()
+                                                .map(this::deserializeLocation)
+                                                .flatMap(loc -> SmartChest.from(loc.getBlock()).stream())
+                                                .collect(Collectors.toCollection(HashSet::new));
+
+        HashSet<SmartChest> overflowChests = config.getStringList(overflowPath)
+                                                   .stream()
+                                                   .map(this::deserializeLocation)
+                                                   .flatMap(loc -> SmartChest.from(loc.getBlock()).stream())
+                                                   .collect(Collectors.toCollection(HashSet::new));
+
+        ConfigurationSection receivers = config.getConfigurationSection(receivingPath);
+        if(receivers == null)
+            return new ChestRouterSystem(systemId, strategyId, inputChests, overflowChests, new HashMap<>());
+
+        Map<SmartChest, Set<ItemStack>> receiverChestFilterMap =
+                receivers.getKeys(false)
                          .stream()
-                         .map((String s) -> deserializeItemStack(s, isLegacy))
-                         .forEach(filters::add)
-                ;
-                receiverChestFilterMap.put(chest, filters);
-            }
-        }
-        return new ChestRouterSystem(inputChests, receiverChestFilterMap, overflowChests, base.split("\\.")[1]);
+                         .flatMap(key -> SmartChest
+                                 .from(deserializeLocation(key).getBlock())
+                                 .map(chest -> Map
+                                         .entry(chest,
+                                                receivers.getStringList(key)
+                                                         .stream()
+                                                         .map(s -> deserializeItemStack(s, isLegacy))
+                                                         .collect(Collectors.toCollection(HashSet::new))))
+                                 .stream())
+                         .collect(Collectors.toMap(
+                                 Map.Entry::getKey,
+                                 Map.Entry::getValue,
+                                 (a, b) -> {throw new IllegalStateException("Duplicate key");},
+                                 HashMap::new));
+
+        return new ChestRouterSystem(systemId, strategyId, inputChests, overflowChests, receiverChestFilterMap);
+    }
+
+    private static String getCorrectPath(Boolean isLegacy, String base, String name){
+        return isLegacy ? name : path(BASE_PATH, base, name);
+    }
+
+    private static String path(String... parts){
+        return String.join(".", parts);
     }
 }
