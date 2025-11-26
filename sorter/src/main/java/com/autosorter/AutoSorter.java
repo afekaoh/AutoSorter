@@ -2,16 +2,12 @@ package com.autosorter;
 
 import com.autosorter.commands.SorterCommand;
 import com.autosorter.commands.TabCompletion;
+import com.autosorter.listeners.*;
 import com.autosorter.router.ChestRouterManager;
-import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.gui.GuiManager;
-import com.autosorter.listeners.ChestDestructionListener;
-import com.autosorter.listeners.GuiListener;
-import com.autosorter.listeners.RoutingListener;
-import com.autosorter.listeners.WandListener;
 import com.autosorter.utils.ChestPersistenceManager;
 
-import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,12 +35,17 @@ public class AutoSorter extends JavaPlugin{
         Objects.requireNonNull(getCommand("sortchest")).setTabCompleter(new TabCompletion(this.chestRouterManager));
 
         // Register Listeners
-        var listeners = List.of(
+        var listeners = new ArrayList<>(List.of(
                 new GuiListener(this, this.chestRouterManager, guiManager),
                 new ChestDestructionListener(this.chestRouterManager),
                 new RoutingListener(this, this.chestRouterManager),
-                new WandListener(guiManager)
-                               );
+                new WandListener(guiManager),
+                new ChestPlacementListener(this.chestRouterManager, this)
+                                               ));
+        if(getServer().getPluginManager().getPlugin("DispenserVillagerTrading") != null){
+            this.getLogger().info("DispenserVillagerTrading plugin detected, enabling trade deposit feature.");
+            listeners.add(new onTradeDepositListener(this, chestRouterManager));
+        }
 
         // Register all listeners
         listeners.forEach(listener -> getServer().getPluginManager().registerEvents(listener, this));
@@ -52,15 +53,11 @@ public class AutoSorter extends JavaPlugin{
 
     @Override
     public void onDisable(){
-        try {
-            backupChests();
-        } catch(IOException e){
-            getLogger().severe("Failed to save chest data: " + e.getMessage());
-        }
+        backupChests();
         getLogger().info("AutoSorter is disabling.");
     }
 
-    public void backupChests() throws IOException{
+    public void backupChests(){
 
         this.persistenceManager.saveChestsAndRouting(chestRouterManager.getChestRouters());
         getLogger().info("AutoSorter backup saved to chest_data.yml.");

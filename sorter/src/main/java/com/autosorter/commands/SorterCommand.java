@@ -4,16 +4,10 @@ import com.autosorter.AutoSorter;
 import com.autosorter.gui.GuiManager;
 import com.autosorter.model.SmartChest;
 import com.autosorter.model.SortingWand;
-
 import com.autosorter.router.ChestRouterSystem;
 import com.autosorter.router.strategy.RoutingStrategies;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.Map;
-
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -21,6 +15,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Map;
 
 public class SorterCommand implements CommandExecutor{
 
@@ -54,20 +50,9 @@ public class SorterCommand implements CommandExecutor{
             return true;
         }
         else if(args.length == 1 && args[0].equalsIgnoreCase("backup")){
-            try {
-                plugin.backupChests();
-                sender.sendMessage(Component.text("AutoSorter backup saved to chest_data.yml.")
-                                            .colorIfAbsent(NamedTextColor.GREEN));
-            } catch(IOException e){
-                var message = Component.text("Backup failed: ")
-                                       .append(Component.text(e.getMessage()))
-                                       .colorIfAbsent(NamedTextColor.RED);
-                sender.sendMessage(message);
-                plugin.getLogger().severe(Arrays.stream(e.getStackTrace())
-                                                .map(StackTraceElement::toString)
-                                                .reduce((a, b) -> a + "\n" + b)
-                                                .orElse("No stack trace available"));
-            }
+            plugin.backupChests();
+            sender.sendMessage(Component.text("AutoSorter backup saved to chest_data.yml.")
+                                        .colorIfAbsent(NamedTextColor.GREEN));
             return true;
         }
         else if(args.length == 1 && args[0].equalsIgnoreCase("wand")){
@@ -169,11 +154,8 @@ public class SorterCommand implements CommandExecutor{
             sys.setStrategy(strat);
 
             // Persist immediately (two common options — pick the one you have available)
-            try {
-                plugin.backupChests();
-            } catch(IOException e){
-                throw new RuntimeException(e);
-            }
+            plugin.backupChests();
+
 
             player.sendMessage(Component.text("Strategy for " + systemName + " set to " + strat.getId() + ".")
                                         .colorIfAbsent(NamedTextColor.GREEN));

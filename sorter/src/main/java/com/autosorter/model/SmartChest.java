@@ -60,13 +60,16 @@ public class SmartChest{
     }
 
     public Location getLocation(){
-        if(this.doubleChest != null){
-            Chest right = (Chest) doubleChest.getRightSide();
-            // Always use the right side location for consistency
-            assert right != null;
-            return right.getLocation();
-        }
-        return this.singleChest.getLocation();
+        return this.doubleChest != null ? this.doubleChest.getLocation() : this.singleChest.getLocation();
+
+//        if(this.doubleChest != null){
+//            doubleChest.getLocation()
+//            Chest right = (Chest) doubleChest.getRightSide();
+//            // Always use the right side location for consistency
+//            assert right != null;
+//            return right.getLocation();
+//        }
+//        return this.singleChest.getLocation();
     }
 
     public boolean isDouble(){

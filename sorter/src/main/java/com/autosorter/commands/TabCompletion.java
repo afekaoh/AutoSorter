@@ -26,13 +26,13 @@ public class TabCompletion implements TabCompleter{
             if(sender instanceof Player){
                 if(args.length == 0){
                     // Sort the list ignoring case
-                    return Stream.of("systems", "backup", "wand", "addSystem", "removeSystem")
+                    return Stream.of("systems", "backup", "wand", "addSystem", "removeSystem", "changeStrategy")
                                  .sorted(String::compareToIgnoreCase)
                                  .toList();
                 }
                 else if(args.length == 1){
                     String partial = args[0].toLowerCase();
-                    return Stream.of("systems", "backup", "wand", "addSystem", "removeSystem")
+                    return Stream.of("systems", "backup", "wand", "addSystem", "removeSystem", "changeStrategy")
                                  .filter(s -> s.toLowerCase().startsWith(partial))
                                  .sorted(String::compareToIgnoreCase)
                                  .toList();
@@ -49,7 +49,7 @@ public class TabCompletion implements TabCompleter{
                     }
                 }
                 else if(args.length == 3){
-                    if(args[0].equalsIgnoreCase("chageStratagy") || args[0].equalsIgnoreCase("changeStrategy")){
+                    if(args[0].equalsIgnoreCase("changeStrategy")){
                         String partial = args[2].toLowerCase();
                         return RoutingStrategies.allIds()
                                                 .stream()

@@ -1,5 +1,6 @@
 package com.autosorter.utils;
 
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -7,6 +8,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.stream.Collectors;
 
+
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -148,12 +151,12 @@ public class ChestPersistenceManager{
         ConfigurationSection routingSystemsSection = config.getConfigurationSection(BASE_PATH);
 
         if(routingSystemsSection == null) return new HashMap<>();
-
+        routingSystemsSection.getKeys(false).forEach(s -> plugin.getLogger().info("Found routing system: " + s));
         return routingSystemsSection.getKeys(false)
                                     .stream()
                                     .collect(Collectors.toMap(
                                             systemId -> systemId,
-                                            systemId -> getSingleSystem(config, false, path(BASE_PATH, systemId)),
+                                            systemId -> getSingleSystem(config, false, systemId),
                                             (a, b) -> {throw new IllegalStateException("Duplicate key");},
                                             HashMap::new));
 
@@ -198,7 +201,11 @@ public class ChestPersistenceManager{
                          .collect(Collectors.toMap(
                                  Map.Entry::getKey,
                                  Map.Entry::getValue,
-                                 (a, b) -> {throw new IllegalStateException("Duplicate key");},
+                                 (a, b) -> {
+                                     throw new IllegalStateException(
+                                             "Duplicate key" + a.stream()
+                                                                .map(i -> (PlainTextComponentSerializer.plainText().serialize(i.displayName()))).collect(Collectors.joining(", ")));
+                                 },
                                  HashMap::new));
 
         return new ChestRouterSystem(systemId, strategyId, inputChests, overflowChests, receiverChestFilterMap);

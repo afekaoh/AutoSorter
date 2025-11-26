@@ -7,4 +7,21 @@ description: Automatically sorts items from input chests.
 commands:
   sortchest:
     description: Opens the configuration GUI for the chest you are looking at.
-    usage: /sortchest [list|wand|addSystem|removeSystem]
+    usage: /sortchest
+  sortchest systems:
+    description: Lists all available sorting systems.
+    usage: /sortchest systems
+  sortchest wand:
+    description: Gives you the wand item to select chests.
+    usage: /sortchest wand
+  sortchest addSystem <system>:
+    description: Adds a sorting system.
+    usage: /sortchest addSystem <system>
+  sortchest removeSystem <system>:
+    description: Removes a sorting system.
+    usage: /sortchest removeSystem <system>
+  sortchest changeStrategy <strategy>:
+    description: Changes the sorting strategy for the given system .
+    usage: /sortchest changeStrategy <system> <strategy>
+softdepend: [DispenserVillagerTrading]
+

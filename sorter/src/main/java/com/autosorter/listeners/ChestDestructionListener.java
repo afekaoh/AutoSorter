@@ -37,30 +37,26 @@ public class ChestDestructionListener implements Listener{
         if(block.getType() != Material.CHEST)
             return;
 
-        // SmartChest chest = new SmartChest(block);
-        var optionalChest = SmartChest.from(block);
-        if(optionalChest.isEmpty())
+        var chest = SmartChest.from(block).orElse(null);
+        if(chest == null)
             return; // Not a valid chest
-        var chest = optionalChest.get();
 
         ChestRouterSystem chestRouterSystem = chestRouterManager.getSystemManagingChest(chest);
 
         if(chestRouterSystem.isNotSorterChest(chest))
             return; // Not managed by the plugin
 
-        // Cancel default item drop
-        event.setDropItems(true);
         event.setCancelled(true);
 
         // Drop filter items if RECEIVER
         if(chestRouterSystem.getChestType(chest) == ChestType.RECEIVER){
             for(ItemStack item : chestRouterSystem.getFilters(chest)){
-                block.getWorld().dropItemNaturally(block.getLocation(), item.clone());
+                block.getWorld().dropItemNaturally(block.getLocation(), item);
             }
         }
 
         // Clean up plugin data
-        chestRouterSystem.removeChest(chest, false);
+        chestRouterSystem.removeChest(chest, true);
 
         var contents = chest.getInventory().getContents();
         for(ItemStack item : contents){
